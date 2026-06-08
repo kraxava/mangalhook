@@ -1,125 +1,161 @@
+-- [[ mangalhook Кастомное Ядро Библиотеки ]]
 local Library = {
     Options = {},
     Toggles = {},
+    Registry = {},
     Theme = {
         Main = Color3.fromRGB(12, 12, 12),
-        Accent = Color3.fromRGB(255, 145, 250), -- Фиолетовый акцент
+        Accent = Color3.fromRGB(255, 145, 250), -- Твой фиолетовый акцент
         Outline = Color3.fromRGB(84, 84, 84),
         Text = Color3.fromRGB(132, 132, 132),
         Font = Enum.Font.Verdana
     },
-    ToggleKeybind = Enum.KeyCode.Delete
+    ToggleKeybind = Enum.KeyCode.Delete,
+    Folder = "mangalhook"
 }
 
 local UserInputService = game:GetService("UserInputService")
-local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+
+local targetParent
+if gethui then targetParent = gethui()
+else
+    local success, coreGui = pcall(function() return game:GetService("CoreGui") end)
+    targetParent = (success and coreGui) or Players.LocalPlayer:WaitForChild("PlayerGui")
+end
 
 function Library:CreateWindow(Config)
-    local Window = {}
+    local Window = { Tabs = {}, ActiveTab = nil }
     local Title = Config.Title or "mangalhook"
     
     local ScreenGui = Instance.new("ScreenGui")
     ScreenGui.Name = Title
-    ScreenGui.Parent = CoreGui
+    ScreenGui.ResetOnSpawn = false
+    ScreenGui.Parent = targetParent
     Window.Gui = ScreenGui
 
     local MainFrame = Instance.new("Frame")
-    MainFrame.Size = UDim2.new(0, 500, 0, 350)
-    MainFrame.Position = UDim2.new(0.5, -250, 0.5, -175)
+    MainFrame.Size = UDim2.new(0, 450, 0, 420)
+    MainFrame.Position = UDim2.new(0.5, -225, 0.5, -210)
     MainFrame.BackgroundColor3 = Library.Theme.Main
     MainFrame.BorderSizePixel = 0
+    MainFrame.Active = true
+    MainFrame.Draggable = true
     MainFrame.Parent = ScreenGui
 
     local UIStroke = Instance.new("UIStroke")
     UIStroke.Color = Library.Theme.Outline
-    UIStroke.Thickness = 1
+    UIStroke.Thickness = 1.5
     UIStroke.Parent = MainFrame
 
     local TitleLabel = Instance.new("TextLabel")
-    TitleLabel.Size = UDim2.new(1, 0, 0, 25)
+    TitleLabel.Size = UDim2.new(1, 0, 0, 30)
     TitleLabel.BackgroundTransparency = 1
     TitleLabel.Text = Title
-    TitleLabel.TextColor3 = Library.Theme.Accent
+    TitleLabel.TextColor3 = Library.Theme.Text
     TitleLabel.Font = Library.Theme.Font
     TitleLabel.TextSize = 14
     TitleLabel.FontWeight = Enum.FontWeight.Bold
     TitleLabel.Parent = MainFrame
 
+    -- Декоративная тонкая полоса под титлом
+    local Line = Instance.new("Frame")
+    Line.Size = UDim2.new(1, 0, 0, 1)
+    Line.Position = UDim2.new(0, 0, 0, 30)
+    Line.BackgroundColor3 = Library.Theme.Outline
+    Line.BorderSizePixel = 0
+    Line.Parent = MainFrame
+
     local TabContainer = Instance.new("Frame")
-    TabContainer.Size = UDim2.new(1, 0, 0, 30)
-    TabContainer.Position = UDim2.new(0, 0, 1, -30) -- Вкладки снизу, как на фото
-    TabContainer.BackgroundColor3 = Library.Theme.Main
-    TabContainer.BorderSizePixel = 1
-    TabContainer.BorderColor3 = Library.Theme.Outline
+    TabContainer.Size = UDim2.new(1, 0, 0, 32)
+    TabContainer.Position = UDim2.new(0, 0, 1, -32) -- Вкладки строго снизу
+    TabContainer.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
+    TabContainer.BorderSizePixel = 0
     TabContainer.Parent = MainFrame
+    
+    local TabLine = Instance.new("Frame")
+    TabLine.Size = UDim2.new(1, 0, 0, 1)
+    TabLine.Position = UDim2.new(0, 0, 0, 0)
+    TabLine.BackgroundColor3 = Library.Theme.Outline
+    TabLine.BorderSizePixel = 0
+    TabLine.Parent = TabContainer
 
     local TabUIListLayout = Instance.new("UIListLayout")
     TabUIListLayout.FillDirection = Enum.FillDirection.Horizontal
     TabUIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    TabUIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
     TabUIListLayout.Parent = TabContainer
 
     local ContentContainer = Instance.new("Frame")
-    ContentContainer.Size = UDim2.new(1, -20, 1, -65)
-    ContentContainer.Position = UDim2.new(0, 10, 0, 30)
+    ContentContainer.Size = UDim2.new(1, -24, 1, -80)
+    ContentContainer.Position = UDim2.new(0, 12, 0, 40)
     ContentContainer.BackgroundTransparency = 1
     ContentContainer.Parent = MainFrame
 
-    Window.Tabs = {}
-    local FirstTab = true
-
-    UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    UserInputService.InputBegan:Connect(function(input)
         if input.KeyCode == Library.ToggleKeybind then
             ScreenGui.Enabled = not ScreenGui.Enabled
         end
     end)
 
     function Window:AddTab(Name)
-        local Tab = {}
+        local Tab = { Elements = {} }
         
         local TabButton = Instance.new("TextButton")
-        TabButton.Size = UDim2.new(0, 80, 1, 0)
-        TabButton.BackgroundColor3 = Library.Theme.Main
-        TabButton.Text = Name
+        TabButton.Size = UDim2.new(0, 70, 1, 0)
+        TabButton.BackgroundTransparency = 1
+        TabButton.Text = Name:lower()
         TabButton.TextColor3 = Library.Theme.Text
         TabButton.Font = Library.Theme.Font
-        TabButton.TextSize = 14
-        TabButton.BorderSizePixel = 0
+        TabButton.TextSize = 13
         TabButton.Parent = TabContainer
 
         local TabContent = Instance.new("ScrollingFrame")
         TabContent.Size = UDim2.new(1, 0, 1, 0)
         TabContent.BackgroundTransparency = 1
         TabContent.ScrollBarThickness = 2
-        TabContent.Visible = FirstTab
+        TabContent.ScrollBarImageColor3 = Library.Theme.Outline
+        TabContent.Visible = false
+        TabContent.CanvasSize = UDim2.new(0, 0, 0, 0)
         TabContent.Parent = ContentContainer
 
         local ContentLayout = Instance.new("UIListLayout")
         ContentLayout.SortOrder = Enum.SortOrder.LayoutOrder
-        ContentLayout.Padding = UDim.new(0, 5)
+        ContentLayout.Padding = UDim.new(0, 10)
         ContentLayout.Parent = TabContent
+        
+        ContentLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+            TabContent.CanvasSize = UDim2.new(0, 0, 0, ContentLayout.AbsoluteContentSize.Y + 10)
+        end)
 
-        if FirstTab then
+        if not Window.ActiveTab then
+            Window.ActiveTab = Tab
+            TabContent.Visible = true
             TabButton.TextColor3 = Library.Theme.Accent
-            FirstTab = false
+            TabButton.FontWeight = Enum.FontWeight.Bold
         end
 
         TabButton.MouseButton1Click:Connect(function()
             for _, t in pairs(Window.Tabs) do
                 t.Content.Visible = false
                 t.Button.TextColor3 = Library.Theme.Text
+                t.Button.FontWeight = Enum.FontWeight.Regular
             end
             TabContent.Visible = true
             TabButton.TextColor3 = Library.Theme.Accent
+            TabButton.FontWeight = Enum.FontWeight.Bold
         end)
 
         Tab.Content = TabContent
         Tab.Button = TabButton
-        table.insert(Window.Tabs, Tab)
+        Window.Tabs[Name] = Tab
 
-        -- ЭЛЕМЕНТЫ ВНУТРИ ВКЛАДКИ
+        -- МЕТОД: ДОБАВИТЬ ТОГЛ
         function Tab:AddToggle(Idx, Config)
-            local ToggleInfo = {Value = Config.Default or false}
+            local ToggleInfo = { Value = Config.Default or false, Callback = Config.Callback }
             Library.Toggles[Idx] = ToggleInfo
+            Library.Registry[Idx] = ToggleInfo
 
             local ToggleFrame = Instance.new("TextButton")
             ToggleFrame.Size = UDim2.new(1, 0, 0, 20)
@@ -127,136 +163,153 @@ function Library:CreateWindow(Config)
             ToggleFrame.Text = ""
             ToggleFrame.Parent = TabContent
 
-            local Indicator = Instance.new("Frame")
-            Indicator.Size = UDim2.new(0, 14, 0, 14)
-            Indicator.Position = UDim2.new(0, 0, 0.5, -7)
-            Indicator.BackgroundColor3 = ToggleInfo.Value and Library.Theme.Accent or Library.Theme.Main
-            Indicator.BorderColor3 = Library.Theme.Outline
-            Indicator.Parent = ToggleFrame
+            local Box = Instance.new("Frame")
+            Box.Size = UDim2.new(0, 10, 0, 10)
+            Box.Position = UDim2.new(0, 2, 0.5, -5)
+            Box.BackgroundColor3 = ToggleInfo.Value and Library.Theme.Accent or Library.Theme.Main
+            Box.BorderColor3 = Library.Theme.Outline
+            Box.Parent = ToggleFrame
 
             local Label = Instance.new("TextLabel")
             Label.Size = UDim2.new(1, -25, 1, 0)
-            Label.Position = UDim2.new(0, 25, 0, 0)
+            Label.Position = UDim2.new(0, 20, 0, 0)
             Label.BackgroundTransparency = 1
-            Label.Text = Config.Text
+            Label.Text = Config.Text:lower()
             Label.TextColor3 = Library.Theme.Text
             Label.Font = Library.Theme.Font
             Label.TextSize = 13
             Label.TextXAlignment = Enum.TextXAlignment.Left
             Label.Parent = ToggleFrame
 
+            local function UpdateVisual()
+                Box.BackgroundColor3 = ToggleInfo.Value and Library.Theme.Accent or Library.Theme.Main
+            end
+
             ToggleFrame.MouseButton1Click:Connect(function()
                 ToggleInfo.Value = not ToggleInfo.Value
-                Indicator.BackgroundColor3 = ToggleInfo.Value and Library.Theme.Accent or Library.Theme.Main
-                if Config.Callback then Config.Callback(ToggleInfo.Value) end
+                UpdateVisual()
+                if ToggleInfo.Callback then ToggleInfo.Callback(ToggleInfo.Value) end
             end)
 
-            function ToggleInfo:AddKeyPicker(KeyIdx, KeyConfig)
-                local KeyInfo = {Mode = KeyConfig.Mode or "Toggle", Key = KeyConfig.Default}
-                Library.Options[KeyIdx] = KeyInfo
+            function ToggleInfo:Set(val)
+                ToggleInfo.Value = val
+                UpdateVisual()
+                if ToggleInfo.Callback then ToggleInfo.Callback(val) end
+            end
 
-                local KeyLabel = Instance.new("TextButton")
-                KeyLabel.Size = UDim2.new(0, 40, 1, 0)
-                KeyLabel.Position = UDim2.new(1, -40, 0, 0)
-                KeyLabel.BackgroundTransparency = 1
-                KeyLabel.Text = KeyInfo.Key == "None" and "None" or KeyInfo.Key
-                KeyLabel.TextColor3 = Library.Theme.Text
-                KeyLabel.Font = Library.Theme.Font
-                KeyLabel.TextSize = 12
-                KeyLabel.Parent = ToggleFrame
+            -- ВСТРОЕННЫЙ КЕЙПИКЕР (Always / Toggle / Hold)
+            function ToggleInfo:AddKeyPicker(KeyIdx, KeyConfig)
+                local KeyInfo = { Key = KeyConfig.Default or "None", Mode = KeyConfig.Mode or "Toggle" }
+                Library.Options[KeyIdx] = KeyInfo
+                Library.Registry[KeyIdx] = KeyInfo
+
+                local KeyButton = Instance.new("TextButton")
+                KeyButton.Size = UDim2.new(0, 60, 1, 0)
+                KeyButton.Position = UDim2.new(1, -60, 0, 0)
+                KeyButton.BackgroundTransparency = 1
+                KeyButton.Text = string.format("%s (%s)", KeyInfo.Key:lower(), KeyInfo.Mode:lower())
+                KeyButton.TextColor3 = Library.Theme.Outline
+                KeyButton.Font = Library.Theme.Font
+                KeyButton.TextSize = 11
+                KeyButton.TextXAlignment = Enum.TextXAlignment.Right
+                KeyButton.Parent = ToggleFrame
 
                 local Binding = false
-                KeyLabel.MouseButton1Click:Connect(function()
+                KeyButton.MouseButton1Click:Connect(function()
                     Binding = true
-                    KeyLabel.Text = "..."
+                    KeyButton.Text = "..."
                 end)
 
-                -- Смена мода на правый клик (Always/Toggle/Hold)
-                KeyLabel.MouseButton2Click:Connect(function()
+                -- Переключение режимов по Правому Клику Мыши (ПКМ)
+                KeyButton.MouseButton2Click:Connect(function()
                     if KeyInfo.Mode == "Toggle" then KeyInfo.Mode = "Hold"
                     elseif KeyInfo.Mode == "Hold" then KeyInfo.Mode = "Always"
                     else KeyInfo.Mode = "Toggle" end
-                    -- В реальном интерфейсе здесь нужно показывать UI-подсказку
+                    KeyButton.Text = string.format("%s (%s)", KeyInfo.Key:lower(), KeyInfo.Mode:lower())
                 end)
 
-                UserInputService.InputBegan:Connect(function(input)
+                UserInputService.InputBegan:Connect(function(input, processed)
+                    if processed then return end
                     if Binding and input.UserInputType == Enum.UserInputType.Keyboard then
                         KeyInfo.Key = input.KeyCode.Name
-                        KeyLabel.Text = KeyInfo.Key
+                        KeyButton.Text = string.format("%s (%s)", KeyInfo.Key:lower(), KeyInfo.Mode:lower())
                         Binding = false
-                    elseif not Binding and input.KeyCode.Name == KeyInfo.Key then
+                    elseif not Binding and input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode.Name == KeyInfo.Key then
                         if KeyInfo.Mode == "Toggle" then
-                            ToggleInfo.Value = not ToggleInfo.Value
-                            Indicator.BackgroundColor3 = ToggleInfo.Value and Library.Theme.Accent or Library.Theme.Main
-                            if Config.Callback then Config.Callback(ToggleInfo.Value) end
+                            ToggleInfo:Set(not ToggleInfo.Value)
                         elseif KeyInfo.Mode == "Hold" then
-                            ToggleInfo.Value = true
-                            Indicator.BackgroundColor3 = Library.Theme.Accent
-                            if Config.Callback then Config.Callback(true) end
+                            ToggleInfo:Set(true)
+                        elseif KeyInfo.Mode == "Always" then
+                            ToggleInfo:Set(true)
                         end
                     end
                 end)
 
                 UserInputService.InputEnded:Connect(function(input)
-                    if not Binding and input.KeyCode.Name == KeyInfo.Key and KeyInfo.Mode == "Hold" then
-                        ToggleInfo.Value = false
-                        Indicator.BackgroundColor3 = Library.Theme.Main
-                        if Config.Callback then Config.Callback(false) end
+                    if not Binding and input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode.Name == KeyInfo.Key then
+                        if KeyInfo.Mode == "Hold" then
+                            ToggleInfo:Set(false)
+                        end
                     end
                 end)
 
+                function KeyInfo:Set(newKey, newMode)
+                    KeyInfo.Key = newKey or KeyInfo.Key
+                    KeyInfo.Mode = newMode or KeyInfo.Mode
+                    KeyButton.Text = string.format("%s (%s)", KeyInfo.Key:lower(), KeyInfo.Mode:lower())
+                end
                 return ToggleInfo
             end
-
             return ToggleInfo
         end
 
+        -- МЕТОД: ДОБАВИТЬ ПОЛЗУНОК
         function Tab:AddSlider(Idx, Config)
-            Library.Options[Idx] = {Value = Config.Default or Config.Min}
+            local SliderInfo = { Value = Config.Default or Config.Min, Min = Config.Min, Max = Config.Max, Callback = Config.Callback }
+            Library.Options[Idx] = SliderInfo
+            Library.Registry[Idx] = SliderInfo
 
             local SliderFrame = Instance.new("Frame")
-            SliderFrame.Size = UDim2.new(1, 0, 0, 35)
+            SliderFrame.Size = UDim2.new(1, 0, 0, 36)
             SliderFrame.BackgroundTransparency = 1
             SliderFrame.Parent = TabContent
 
             local Label = Instance.new("TextLabel")
-            Label.Size = UDim2.new(1, 0, 0, 15)
+            Label.Size = UDim2.new(1, 0, 0, 16)
             Label.BackgroundTransparency = 1
-            Label.Text = Config.Text .. ": " .. tostring(Library.Options[Idx].Value)
+            Label.Text = string.format("%s: %s", Config.Text:lower(), tostring(SliderInfo.Value))
             Label.TextColor3 = Library.Theme.Text
             Label.Font = Library.Theme.Font
             Label.TextSize = 13
             Label.TextXAlignment = Enum.TextXAlignment.Left
             Label.Parent = SliderFrame
 
-            local Bar = Instance.new("TextButton")
-            Bar.Size = UDim2.new(1, 0, 0, 10)
-            Bar.Position = UDim2.new(0, 0, 0, 20)
-            Bar.BackgroundColor3 = Library.Theme.Main
-            Bar.BorderColor3 = Library.Theme.Outline
-            Bar.Text = ""
-            Bar.Parent = SliderFrame
+            local SliderBar = Instance.new("TextButton")
+            SliderBar.Size = UDim2.new(1, -4, 0, 8)
+            SliderBar.Position = UDim2.new(0, 2, 0, 20)
+            SliderBar.BackgroundColor3 = Color3.fromRGB(24, 24, 24)
+            SliderBar.BorderColor3 = Library.Theme.Outline
+            SliderBar.Text = ""
+            SliderBar.Parent = SliderFrame
 
             local Fill = Instance.new("Frame")
-            Fill.Size = UDim2.new((Library.Options[Idx].Value - Config.Min) / (Config.Max - Config.Min), 0, 1, 0)
+            Fill.Size = UDim2.new((SliderInfo.Value - Config.Min) / (Config.Max - Config.Min), 0, 1, 0)
             Fill.BackgroundColor3 = Library.Theme.Accent
             Fill.BorderSizePixel = 0
-            Fill.Parent = Bar
+            Fill.Parent = SliderBar
 
-            local Dragging = false
             local function Update(input)
-                local pos = math.clamp((input.Position.X - Bar.AbsolutePosition.X) / Bar.AbsoluteSize.X, 0, 1)
-                local val = Config.Min + (Config.Max - Config.Min) * pos
-                val = math.floor(val) -- Простейший Rounding
-                
-                Fill.Size = UDim2.new(pos, 0, 1, 0)
-                Label.Text = Config.Text .. ": " .. tostring(val)
-                Library.Options[Idx].Value = val
-                if Config.Callback then Config.Callback(val) end
+                local pct = math.clamp((input.Position.X - SliderBar.AbsolutePosition.X) / SliderBar.AbsoluteSize.X, 0, 1)
+                local val = math.floor(Config.Min + (Config.Max - Config.Min) * pct)
+                SliderInfo.Value = val
+                Fill.Size = UDim2.new(pct, 0, 1, 0)
+                Label.Text = string.format("%s: %s", Config.Text:lower(), tostring(val))
+                if SliderInfo.Callback then SliderInfo.Callback(val) end
             end
 
-            Bar.InputBegan:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then Dragging = true; Update(input) end
+            local Dragging = false
+            SliderBar.InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 then Dragging = true Update(input) end
             end)
             UserInputService.InputEnded:Connect(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 then Dragging = false end
@@ -264,51 +317,138 @@ function Library:CreateWindow(Config)
             UserInputService.InputChanged:Connect(function(input)
                 if Dragging and input.UserInputType == Enum.UserInputType.MouseMovement then Update(input) end
             end)
+
+            function SliderInfo:Set(val)
+                SliderInfo.Value = math.clamp(val, Config.Min, Config.Max)
+                local pct = (SliderInfo.Value - Config.Min) / (Config.Max - Config.Min)
+                Fill.Size = UDim2.new(pct, 0, 1, 0)
+                Label.Text = string.format("%s: %s", Config.Text:lower(), tostring(SliderInfo.Value))
+                if SliderInfo.Callback then SliderInfo.Callback(SliderInfo.Value) end
+            end
+            return SliderInfo
         end
 
+        -- МЕТОД: ДОБАВИТЬ ПОЛНОЦЕННЫЙ ДРОПДАУН
         function Tab:AddDropdown(Idx, Config)
-            Library.Options[Idx] = {Value = Config.Default}
+            local DropdownInfo = { Value = Config.Values[Config.Default or 1], Callback = Config.Callback, List = Config.Values }
+            Library.Options[Idx] = DropdownInfo
+            Library.Registry[Idx] = DropdownInfo
 
-            local DropFrame = Instance.new("Frame")
-            DropFrame.Size = UDim2.new(1, 0, 0, 45)
-            DropFrame.BackgroundTransparency = 1
-            DropFrame.Parent = TabContent
+            local DropdownFrame = Instance.new("Frame")
+            DropdownFrame.Size = UDim2.new(1, 0, 0, 42)
+            DropdownFrame.BackgroundTransparency = 1
+            DropdownFrame.Parent = TabContent
 
             local Label = Instance.new("TextLabel")
-            Label.Size = UDim2.new(1, 0, 0, 15)
+            Label.Size = UDim2.new(1, 0, 0, 16)
             Label.BackgroundTransparency = 1
-            Label.Text = Config.Text
+            Label.Text = Config.Text:lower()
             Label.TextColor3 = Library.Theme.Text
             Label.Font = Library.Theme.Font
             Label.TextSize = 13
             Label.TextXAlignment = Enum.TextXAlignment.Left
-            Label.Parent = DropFrame
+            Label.Parent = DropdownFrame
 
+            local Trigger = Instance.new("TextButton")
+            Trigger.Size = UDim2.new(1, -4, 0, 20)
+            Trigger.Position = UDim2.new(0, 2, 0, 18)
+            Trigger.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+            Trigger.BorderColor3 = Library.Theme.Outline
+            Trigger.Text = tostring(DropdownInfo.Value):lower()
+            Trigger.TextColor3 = Library.Theme.Text
+            Trigger.Font = Library.Theme.Font
+            Trigger.TextSize = 12
+            Trigger.Parent = DropdownFrame
+
+            local ListContainer = Instance.new("Frame")
+            ListContainer.Size = UDim2.new(1, 0, 0, #Config.Values * 20)
+            ListContainer.Position = UDim2.new(0, 0, 1, 2)
+            ListContainer.BackgroundColor3 = Library.Theme.Main
+            ListContainer.BorderColor3 = Library.Theme.Outline
+            ListContainer.Visible = false
+            ListContainer.ZIndex = 100
+            ListContainer.Parent = Trigger
+
+            local ListLayout = Instance.new("UIListLayout")
+            ListLayout.Parent = ListContainer
+
+            for i, val in ipairs(Config.Values) do
+                local OptBtn = Instance.new("TextButton")
+                OptBtn.Size = UDim2.new(1, 0, 0, 20)
+                OptBtn.BackgroundTransparency = 1
+                OptBtn.Text = tostring(val):lower()
+                OptBtn.TextColor3 = Library.Theme.Text
+                OptBtn.Font = Library.Theme.Font
+                OptBtn.TextSize = 12
+                OptBtn.ZIndex = 101
+                OptBtn.Parent = ListContainer
+
+                OptBtn.MouseButton1Click:Connect(function()
+                    DropdownInfo.Value = val
+                    Trigger.Text = tostring(val):lower()
+                    ListContainer.Visible = false
+                    if DropdownInfo.Callback then DropdownInfo.Callback(val) end
+                end)
+            end
+
+            Trigger.MouseButton1Click:Connect(function()
+                ListContainer.Visible = not ListContainer.Visible
+            end)
+
+            function DropdownInfo:Set(val)
+                DropdownInfo.Value = val
+                Trigger.Text = tostring(val):lower()
+                if DropdownInfo.Callback then DropdownInfo.Callback(val) end
+            end
+            return DropdownInfo
+        end
+
+        -- МЕТОД: ДОБАВИТЬ КНОПКУ (Для конфигов / Unload)
+        function Tab:AddButton(Text, Callback)
             local Button = Instance.new("TextButton")
-            Button.Size = UDim2.new(1, 0, 0, 20)
-            Button.Position = UDim2.new(0, 0, 0, 20)
-            Button.BackgroundColor3 = Library.Theme.Main
+            Button.Size = UDim2.new(1, -4, 0, 24)
+            Button.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
             Button.BorderColor3 = Library.Theme.Outline
-            Button.Text = tostring(Config.Values[Config.Default] or "Выбрать")
+            Button.Text = Text:lower()
             Button.TextColor3 = Library.Theme.Text
             Button.Font = Library.Theme.Font
             Button.TextSize = 13
-            Button.Parent = DropFrame
+            Button.Parent = TabContent
             
-            -- В реальном дропдауне здесь создается скролл-фрейм поверх всего UI.
-            -- Для базы: смена значения по клику (цикличная)
-            local currentIdx = Config.Default
-            Button.MouseButton1Click:Connect(function()
-                currentIdx = currentIdx + 1
-                if currentIdx > #Config.Values then currentIdx = 1 end
-                local val = Config.Values[currentIdx]
-                Button.Text = val
-                Library.Options[Idx].Value = val
-                if Config.Callback then Config.Callback(val) end
-            end)
+            Button.MouseButton1Click:Connect(Callback)
         end
 
         return Tab
+    end
+
+    -- ВСТРОЕННЫЙ МЕНЕДЖЕР КОНФИГОВ (Save / Load)
+    function Window:BuildConfigSection(Tab)
+        Tab:AddButton("сохранить конфиг", function()
+            if not isfolder(Library.Folder) then makefolder(Library.Folder) end
+            local data = {}
+            for idx, item in pairs(Library.Registry) do
+                data[idx] = { Value = item.Value, Mode = item.Mode, Key = item.Key }
+            end
+            writefile(Library.Folder .. "/config.json", HttpService:JSONEncode(data))
+        end)
+
+        Tab:AddButton("загрузить конфиг", function()
+            local path = Library.Folder .. "/config.json"
+            if isfile(path) then
+                local data = HttpService:JSONDecode(readfile(path))
+                for idx, saved in pairs(data) do
+                    local item = Library.Registry[idx]
+                    if item then
+                        if saved.Value ~= nil then item:Set(saved.Value) end
+                        if saved.Key ~= nil then item:Set(saved.Key, saved.Mode) end
+                    end
+                end
+            end
+        end)
+    end
+
+    function Library:Unload()
+        ScreenGui:Destroy()
     end
 
     return Window
